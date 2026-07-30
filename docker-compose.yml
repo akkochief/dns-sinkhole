@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  mini-pihole:
+    build: .
+    container_name: mini_pihole_dns
+    restart: unless-stopped
+    ports:
+      - "53:53/udp"
+      - "8053:8053/tcp"
+    environment:
+      - DNS_PORT=53
+      - WEB_PORT=8053
+      - UPSTREAM_DNS_PRIMARY=1.1.1.1
+    volumes:
+      - ./data:/app/data

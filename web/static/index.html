@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Pi-hole | Local DNS Sinkhole Dashboard</title>
+    <!-- Google Fonts & Font Awesome Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div class="logo-text">
+                    <h2>Mini Pi-hole</h2>
+                    <span>DNS Sinkhole v1.0</span>
+                </div>
+            </div>
+
+            <nav class="nav-menu">
+                <a href="#overview" class="nav-link active" data-tab="overview">
+                    <i class="fa-solid fa-chart-pie"></i> Genel Bakış
+                </a>
+                <a href="#logs" class="nav-link" data-tab="logs">
+                    <i class="fa-solid fa-list-check"></i> Canlı Sorgu Logları
+                </a>
+                <a href="#tester" class="nav-link" data-tab="tester">
+                    <i class="fa-solid fa-magnifying-glass-dns"></i> Alan Adı Testi
+                </a>
+                <a href="#rules" class="nav-link" data-tab="rules">
+                    <i class="fa-solid fa-sliders"></i> Özel Kurallar
+                </a>
+            </nav>
+
+            <div class="server-status-card">
+                <div class="status-indicator online">
+                    <span class="pulse-dot"></span>
+                    <span class="status-title">DNS Sunucu Aktif</span>
+                </div>
+                <div class="status-details">
+                    <div><span>Port:</span> <strong id="status-port">5354 (UDP) / 53</strong></div>
+                    <div><span>Upstream:</span> <strong>1.1.1.1 (Cloudflare)</strong></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="top-header">
+                <div class="header-title">
+                    <h1 id="page-title">Genel Bakış & Trafik İstatistikleri</h1>
+                    <p>Ağınızdaki zararlı ve reklam amaçlı DNS isteklerini gerçek zamanlı engelleyin.</p>
+                </div>
+                <div class="header-actions">
+                    <button id="btn-sync" class="btn btn-primary">
+                        <i class="fa-solid fa-arrows-rotate"></i> Kara Listeleri Güncelle
+                    </button>
+                </div>
+            </header>
+
+            <!-- TAB 1: OVERVIEW -->
+            <section id="tab-overview" class="tab-content active">
+                <!-- Metrics Grid -->
+                <div class="metrics-grid">
+                    <div class="metric-card card-purple">
+                        <div class="card-icon"><i class="fa-solid fa-network-wired"></i></div>
+                        <div class="card-data">
+                            <span class="card-label">Toplam Sorgu</span>
+                            <h3 id="stat-total">0</h3>
+                        </div>
+                    </div>
+
+                    <div class="metric-card card-rose">
+                        <div class="card-icon"><i class="fa-solid fa-ban"></i></div>
+                        <div class="card-data">
+                            <span class="card-label">Engellenen Sorgu</span>
+                            <h3 id="stat-blocked">0</h3>
+                        </div>
+                    </div>
+
+                    <div class="metric-card card-emerald">
+                        <div class="card-icon"><i class="fa-solid fa-circle-percentage"></i></div>
+                        <div class="card-data">
+                            <span class="card-label">Engelleme Oranı</span>
+                            <h3 id="stat-percent">%0.0</h3>
+                        </div>
+                    </div>
+
+                    <div class="metric-card card-amber">
+                        <div class="card-icon"><i class="fa-solid fa-database"></i></div>
+                        <div class="card-data">
+                            <span class="card-label">Aktif Engel Kuralı</span>
+                            <h3 id="stat-rules">0</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Section -->
+                <div class="charts-grid">
+                    <div class="glass-card chart-card">
+                        <h3><i class="fa-solid fa-chart-donut"></i> Sorgu Durumu Dağılımı</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="chartStatus"></canvas>
+                        </div>
+                    </div>
+                    <div class="glass-card chart-card">
+                        <h3><i class="fa-solid fa-ranking-star"></i> En Çok Engellenen 10 Alan Adı</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="chartTopBlocked"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tables Grid -->
+                <div class="tables-grid">
+                    <div class="glass-card">
+                        <h3><i class="fa-solid fa-list-ol"></i> En Popüler Sorgulanan Siteler</h3>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Alan Adı</th>
+                                        <th>Sorgu Sayısı</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-top-requested">
+                                    <tr><td colspan="2" class="text-muted">Henüz veri yok</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="glass-card">
+                        <h3><i class="fa-solid fa-laptop"></i> En Aktif İstemci Cihazlar</h3>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>İstemci IP Adresi</th>
+                                        <th>Sorgu Sayısı</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-top-clients">
+                                    <tr><td colspan="2" class="text-muted">Henüz veri yok</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: LIVE LOGS -->
+            <section id="tab-logs" class="tab-content">
+                <div class="glass-card">
+                    <div class="table-controls">
+                        <div class="filter-group">
+                            <label><i class="fa-solid fa-filter"></i> Durum Filtresi:</label>
+                            <select id="log-filter-status" class="form-select">
+                                <option value="ALL">Tümü (All)</option>
+                                <option value="BLOCKED">Sadece Engellenenler (Blocked)</option>
+                                <option value="ALLOWED">Sadece İzin Verilenler (Allowed)</option>
+                                <option value="WHITELISTED">Beyaz Listedekiler (Whitelisted)</option>
+                            </select>
+                        </div>
+                        <div class="auto-refresh-indicator">
+                            <span class="live-dot"></span> Canlı Akış Aktif (3s)
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table monospace-table">
+                            <thead>
+                                <tr>
+                                    <th>Zaman</th>
+                                    <th>İstemci IP</th>
+                                    <th>Alan Adı</th>
+                                    <th>Tip</th>
+                                    <th>Durum</th>
+                                    <th>Upstream</th>
+                                    <th>Süre (ms)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logs-tbody">
+                                <tr><td colspan="7" class="text-center">Loglar yükleniyor...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: DOMAIN TESTER -->
+            <section id="tab-tester" class="tab-content">
+                <div class="glass-card search-tester-card">
+                    <h2><i class="fa-solid fa-magnifying-glass"></i> Alan Adı Sinkhole Simülatörü</h2>
+                    <p class="section-desc">Herhangi bir alan adının Sinkhole sunucumuz tarafından engellenip engellenmeyeceğini anında test edin.</p>
+                    
+                    <form id="form-tester" class="tester-form">
+                        <div class="form-group">
+                            <input type="text" id="test-domain-input" placeholder="Örn: ads.doubleclick.net veya google.com" required class="form-input">
+                            <button type="submit" class="btn btn-accent"><i class="fa-solid fa-play"></i> Test Et</button>
+                        </div>
+                    </form>
+
+                    <div id="tester-result" class="tester-result-box hidden">
+                        <!-- Result injected via JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: CUSTOM RULES -->
+            <section id="tab-rules" class="tab-content">
+                <div class="rules-grid">
+                    <div class="glass-card">
+                        <h3><i class="fa-solid fa-plus-circle"></i> Yeni Kural Ekle</h3>
+                        <form id="form-add-rule" class="rule-form">
+                            <div class="form-group-vertical">
+                                <label>Alan Adı (Domain):</label>
+                                <input type="text" id="rule-domain" placeholder="Örn: tracker.example.com" required class="form-input">
+                            </div>
+                            <div class="form-group-vertical">
+                                <label>Kural Tipi:</label>
+                                <select id="rule-type" class="form-select">
+                                    <option value="BLOCK">ENGELLE (Kara Liste)</option>
+                                    <option value="ALLOW">İZİN VER (Beyaz Liste)</option>
+                                </select>
+                            </div>
+                            <div class="form-group-vertical">
+                                <label>Açıklama / Not:</label>
+                                <input type="text" id="rule-comment" placeholder="Örn: Sosyal medya izleyicisi" class="form-input">
+                            </div>
+                            <button type="submit" class="btn btn-success"><i class="fa-solid fa-floppy-disk"></i> Kuralı Kaydet</button>
+                        </form>
+                    </div>
+
+                    <div class="glass-card">
+                        <h3><table-title><i class="fa-solid fa-list-check"></i> Mevcut Özel Kurallar</table-title></h3>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Alan Adı</th>
+                                        <th>Tip</th>
+                                        <th>Açıklama</th>
+                                        <th>İşlem</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rules-tbody">
+                                    <tr><td colspan="4" class="text-muted">Özel kural bulunmuyor.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
